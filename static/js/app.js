@@ -107,7 +107,19 @@
       navLessons: 'บทเรียน',
       navGrammar: 'สรุปไวยากรณ์',
       navDict: 'พจนานุกรม',
-      navStats: 'สถิติ'
+      navStats: 'สถิติ',
+      calTitle: '📅 ปฏิทินบันทึกการฝึก (Calendar Check-in)',
+      calSubtitle: 'ดูย้อนหลังได้ว่าแต่ละวันฝึกไปกี่นาที',
+      calTodayBtn: 'วันนี้',
+      calActiveDaysLbl: 'วันที่ฝึกเดือนนี้',
+      calTotalMinutesLbl: 'นาทีรวมเดือนนี้',
+      calTotalItemsLbl: 'การ์ดที่ทบทวน',
+      calWeekdays: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
+      calMonths: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
+      calMinShort: 'น.',
+      calDefaultDetail: 'แตะที่วันที่บนปฏิทินเพื่อดูรายละเอียดเวลาฝึก',
+      calDayPracticed: (dStr, mins, items) => `📅 ${dStr}: ฝึกไป ${mins} นาที (${items} การ์ด)`,
+      calDayEmpty: (dStr) => `📅 ${dStr}: ยังไม่ได้บันทึกการฝึกในวันนี้`
     },
     en: {
       appSubtitle: '《New HSK Course》 Books 1, 2, 3 Daily 10-15 Min Review',
@@ -212,7 +224,19 @@
       navLessons: 'Lessons',
       navGrammar: 'Grammar',
       navDict: 'Dictionary',
-      navStats: 'Progress'
+      navStats: 'Progress',
+      calTitle: '📅 Practice Calendar Check-in',
+      calSubtitle: 'Look back at how many minutes you practiced each day',
+      calTodayBtn: 'Today',
+      calActiveDaysLbl: 'Active Days',
+      calTotalMinutesLbl: 'Total Minutes',
+      calTotalItemsLbl: 'Cards Reviewed',
+      calWeekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      calMonths: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+      calMinShort: 'm',
+      calDefaultDetail: 'Tap any date on the calendar to view practice details',
+      calDayPracticed: (dStr, mins, items) => `📅 ${dStr}: Practiced ${mins} min (${items} cards)`,
+      calDayEmpty: (dStr) => `📅 ${dStr}: No practice recorded on this day`
     }
   };
 
@@ -239,11 +263,16 @@
     sessionStartTime: null,
     sessionTimerInterval: null,
     sessionElapsedSeconds: 0,
+    lastCardTimestamp: null,
     gradesHistory: [],
     weakItemIds: new Set(),
     grammarList: [],
     grammarFilterChapter: 'all',
-    dictChapter: 'all'
+    dictChapter: 'all',
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth() + 1,
+    calSelectedDate: null,
+    calData: null
   };
 
   // DOM Elements
@@ -252,6 +281,7 @@
     headerSubtitle: document.getElementById('headerSubtitle'),
     langToggleBtn: document.getElementById('langToggleBtn'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
+    streakBadge: document.getElementById('streakBadge'),
     streakCount: document.getElementById('streakCount'),
     streakUnit: document.getElementById('streakUnit'),
     levelSegmentedControl: document.getElementById('levelSegmentedControl'),
@@ -440,7 +470,24 @@
     audioHint: document.getElementById('audioHint'),
     aboutTitle: document.getElementById('aboutTitle'),
     aboutP1: document.getElementById('aboutP1'),
-    aboutP2: document.getElementById('aboutP2')
+    aboutP2: document.getElementById('aboutP2'),
+
+    // Calendar Check-in
+    calTitle: document.getElementById('calTitle'),
+    calSubtitle: document.getElementById('calSubtitle'),
+    calTodayBtn: document.getElementById('calTodayBtn'),
+    calPrevMonthBtn: document.getElementById('calPrevMonthBtn'),
+    calNextMonthBtn: document.getElementById('calNextMonthBtn'),
+    calMonthLabel: document.getElementById('calMonthLabel'),
+    calActiveDays: document.getElementById('calActiveDays'),
+    calActiveDaysLbl: document.getElementById('calActiveDaysLbl'),
+    calTotalMinutes: document.getElementById('calTotalMinutes'),
+    calTotalMinutesLbl: document.getElementById('calTotalMinutesLbl'),
+    calTotalItems: document.getElementById('calTotalItems'),
+    calTotalItemsLbl: document.getElementById('calTotalItemsLbl'),
+    calWeekdays: document.getElementById('calWeekdays'),
+    calDaysGrid: document.getElementById('calDaysGrid'),
+    calSelectedDetail: document.getElementById('calSelectedDetail')
   };
 
   // Apply Theme
@@ -557,6 +604,22 @@
     els.aboutTitle.textContent = t.aboutTitle;
     els.aboutP1.textContent = t.aboutP1;
     els.aboutP2.textContent = t.aboutP2;
+
+    // Calendar Check-in
+    if (els.calTitle) els.calTitle.textContent = t.calTitle;
+    if (els.calSubtitle) els.calSubtitle.textContent = t.calSubtitle;
+    if (els.calTodayBtn) els.calTodayBtn.textContent = t.calTodayBtn;
+    if (els.calActiveDaysLbl) els.calActiveDaysLbl.textContent = t.calActiveDaysLbl;
+    if (els.calTotalMinutesLbl) els.calTotalMinutesLbl.textContent = t.calTotalMinutesLbl;
+    if (els.calTotalItemsLbl) els.calTotalItemsLbl.textContent = t.calTotalItemsLbl;
+    if (els.calWeekdays) {
+      els.calWeekdays.innerHTML = t.calWeekdays.map(w => `<span>${w}</span>`).join('');
+    }
+    if (state.calData) {
+      renderCalendar();
+    } else if (els.calSelectedDetail) {
+      els.calSelectedDetail.textContent = t.calDefaultDetail;
+    }
 
     // Re-render dynamic components
     rebuildScopePills();
@@ -711,6 +774,7 @@
       searchDictionary();
     } else if (tabId === 'tabStats') {
       loadStats();
+      loadCalendar(state.calYear, state.calMonth);
     }
   }
 
@@ -841,6 +905,7 @@
     state.isCardRevealed = false;
     state.isPinyinVisible = false;
     state.isClozeHintRevealed = false;
+    state.lastCardTimestamp = Date.now();
     els.flashcard.classList.remove('flipped');
     els.cardBack.classList.add('hidden');
     els.srsRatingArea.classList.add('hidden');
@@ -1181,6 +1246,11 @@
       state.weakItemIds.add(item.id);
     }
 
+    // Calculate actual seconds spent on this card
+    const elapsedSec = state.lastCardTimestamp
+      ? Math.min(300, Math.max(1, Math.round((Date.now() - state.lastCardTimestamp) / 1000)))
+      : 5;
+
     // Send review record to backend
     try {
       fetch('/api/review', {
@@ -1190,7 +1260,7 @@
           item_type: item.kind,
           item_id: item.id,
           grade: grade,
-          seconds_spent: 5
+          seconds_spent: elapsedSec
         })
       });
     } catch (e) {
@@ -1491,6 +1561,111 @@
     }
   }
 
+  // Calendar Check-in Logic
+  async function loadCalendar(year, month) {
+    state.calYear = year;
+    state.calMonth = month;
+    try {
+      const res = await fetch(`/api/calendar?year=${year}&month=${month}`);
+      const data = await res.json();
+      state.calData = data;
+      renderCalendar();
+    } catch (err) {
+      console.error('Error loading calendar:', err);
+    }
+  }
+
+  function formatCalendarDateLabel(isoDate) {
+    const t = I18N[state.lang] || I18N.th;
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const monthName = t.calMonths[m - 1] || m;
+    if (state.lang === 'th') {
+      return `${d} ${monthName} ${y}`;
+    }
+    return `${monthName} ${d}, ${y}`;
+  }
+
+  function renderCalendar() {
+    if (!els.calDaysGrid || !state.calData) return;
+    const t = I18N[state.lang] || I18N.th;
+    const { year, month, days, summary } = state.calData;
+
+    els.calMonthLabel.textContent = `${t.calMonths[month - 1]} ${year}`;
+    els.calActiveDays.textContent = summary.active_days;
+    els.calTotalMinutes.textContent = summary.total_minutes;
+    els.calTotalItems.textContent = summary.total_items;
+
+    const firstDay = new Date(year, month - 1, 1);
+    const startWeekday = firstDay.getDay(); // 0 = Sun
+    const daysInMonth = new Date(year, month, 0).getDate();
+
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    let html = '';
+    for (let i = 0; i < startWeekday; i++) {
+      html += '<div class="cal-day-cell empty"></div>';
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const info = days[iso];
+      const mins = info ? info.minutes_spent : 0;
+      const isToday = iso === todayIso;
+      const isSelected = iso === state.calSelectedDate;
+
+      let levelClass = '';
+      if (mins >= 20) levelClass = 'lvl-3';
+      else if (mins >= 10) levelClass = 'lvl-2';
+      else if (mins > 0) levelClass = 'lvl-1';
+
+      const classes = ['cal-day-cell', levelClass];
+      if (isToday) classes.push('today');
+      if (isSelected) classes.push('selected');
+
+      html += `
+        <button type="button" class="${classes.join(' ')}" data-date="${iso}">
+          <span class="cal-day-num">${d}</span>
+          ${mins > 0 ? `<span class="cal-day-mins">${mins}${t.calMinShort}</span>` : '<span class="cal-day-dot"></span>'}
+        </button>
+      `;
+    }
+
+    els.calDaysGrid.innerHTML = html;
+
+    // Bind click on day cells
+    els.calDaysGrid.querySelectorAll('.cal-day-cell[data-date]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const iso = btn.dataset.date;
+        state.calSelectedDate = iso;
+        els.calDaysGrid.querySelectorAll('.cal-day-cell').forEach(c => c.classList.remove('selected'));
+        btn.classList.add('selected');
+        updateCalendarDetail(iso);
+      });
+    });
+
+    // Update detail bar if selected date belongs to this month, else show default or today's if in month
+    if (state.calSelectedDate && state.calSelectedDate.startsWith(`${year}-${String(month).padStart(2, '0')}-`)) {
+      updateCalendarDetail(state.calSelectedDate);
+    } else if (todayIso.startsWith(`${year}-${String(month).padStart(2, '0')}-`) && days[todayIso]) {
+      updateCalendarDetail(todayIso);
+    } else {
+      els.calSelectedDetail.textContent = t.calDefaultDetail;
+    }
+  }
+
+  function updateCalendarDetail(isoDate) {
+    if (!els.calSelectedDetail || !state.calData) return;
+    const t = I18N[state.lang] || I18N.th;
+    const info = state.calData.days[isoDate];
+    const dateLabel = formatCalendarDateLabel(isoDate);
+    if (info && info.items_reviewed > 0) {
+      els.calSelectedDetail.textContent = t.calDayPracticed(dateLabel, info.minutes_spent, info.items_reviewed);
+    } else {
+      els.calSelectedDetail.textContent = t.calDayEmpty(dateLabel);
+    }
+  }
+
   // Event Listeners Binding
   function bindEvents() {
     // Theme toggle
@@ -1514,6 +1689,48 @@
     els.navItems.forEach(item => {
       item.addEventListener('click', () => {
         switchTab(item.dataset.tab);
+      });
+    });
+
+    // Streak badge click -> jump to Calendar Check-in & Stats tab
+    if (els.streakBadge) {
+      els.streakBadge.addEventListener('click', () => {
+        switchTab('tabStats');
+      });
+    }
+
+    // Calendar Check-in navigation
+    if (els.calPrevMonthBtn) {
+      els.calPrevMonthBtn.addEventListener('click', () => {
+        let y = state.calYear;
+        let m = state.calMonth - 1;
+        if (m < 1) { m = 12; y -= 1; }
+        loadCalendar(y, m);
+      });
+    }
+    if (els.calNextMonthBtn) {
+      els.calNextMonthBtn.addEventListener('click', () => {
+        let y = state.calYear;
+        let m = state.calMonth + 1;
+        if (m > 12) { m = 1; y += 1; }
+        loadCalendar(y, m);
+      });
+    }
+    if (els.calTodayBtn) {
+      els.calTodayBtn.addEventListener('click', () => {
+        const now = new Date();
+        state.calSelectedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        loadCalendar(now.getFullYear(), now.getMonth() + 1);
+      });
+    }
+
+    // Session Mode Cards (Mixed / Words Only / Sentences Only)
+    document.querySelectorAll('.mode-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const radio = card.querySelector('input[name="sessionType"]');
+        if (radio) radio.checked = true;
+        document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
       });
     });
 

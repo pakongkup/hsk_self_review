@@ -29,9 +29,9 @@
           🇹🇭 ภาษาไทย
         </button>
         <button id="themeToggleBtn" class="icon-btn" title="สลับโหมดมืด/สว่าง">🌙</button>
-        <div class="streak-badge" id="streakBadge" title="สตรีคการเรียนต่อเนื่อง">
+        <button type="button" class="streak-badge" id="streakBadge" title="ดูปฏิทินการฝึกและสถิติ">
           🔥 <span id="streakCount">0</span> <span id="streakUnit">วัน</span>
-        </div>
+        </button>
       </div>
     </header>
 
@@ -482,6 +482,49 @@
             <div class="stat-box">
               <span class="stat-number" id="statsNeedReviewWords">0</span>
               <span class="stat-desc" id="lblNeedsReview">ต้องฝึกฝนเพิ่ม</span>
+            </div>
+          </div>
+
+          <!-- Calendar Check-in Card -->
+          <div class="settings-card calendar-card" id="calendarCheckinCard">
+            <div class="calendar-header">
+              <div>
+                <h3 id="calTitle">📅 ปฏิทินบันทึกการฝึก (Calendar Check-in)</h3>
+                <p class="calendar-subtitle" id="calSubtitle">ดูย้อนหลังได้ว่าแต่ละวันฝึกไปกี่นาที</p>
+              </div>
+              <button type="button" class="btn-pill-sm" id="calTodayBtn">วันนี้</button>
+            </div>
+
+            <div class="calendar-nav-bar">
+              <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="Previous Month">◀</button>
+              <strong class="cal-month-label" id="calMonthLabel">ธันวาคม 2026</strong>
+              <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="Next Month">▶</button>
+            </div>
+
+            <div class="calendar-summary-strip">
+              <div class="cal-sum-item">
+                <span class="cal-sum-val" id="calActiveDays">0</span>
+                <span class="cal-sum-lbl" id="calActiveDaysLbl">วันที่ฝึกเดือนนี้</span>
+              </div>
+              <div class="cal-sum-item">
+                <span class="cal-sum-val" id="calTotalMinutes">0</span>
+                <span class="cal-sum-lbl" id="calTotalMinutesLbl">นาทีรวมเดือนนี้</span>
+              </div>
+              <div class="cal-sum-item">
+                <span class="cal-sum-val" id="calTotalItems">0</span>
+                <span class="cal-sum-lbl" id="calTotalItemsLbl">การ์ดที่ทบทวน</span>
+              </div>
+            </div>
+
+            <div class="calendar-weekdays" id="calWeekdays">
+              <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+            </div>
+            <div class="calendar-days-grid" id="calDaysGrid">
+              <!-- Dynamically populated -->
+            </div>
+
+            <div class="calendar-detail-bar" id="calSelectedDetail">
+              แตะที่วันที่บนปฏิทินเพื่อดูรายละเอียดเวลาฝึก
             </div>
           </div>
 

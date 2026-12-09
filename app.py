@@ -14,6 +14,19 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def ensure_daily_streaks_schema():
+    """Ensure daily_streaks has seconds_spent column and backfill existing rows."""
+    conn = get_db()
+    cur = conn.cursor()
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(daily_streaks)").fetchall()]
+    if "seconds_spent" not in cols:
+        cur.execute("ALTER TABLE daily_streaks ADD COLUMN seconds_spent INTEGER DEFAULT 0")
+        cur.execute("UPDATE daily_streaks SET seconds_spent = minutes_spent * 60 WHERE seconds_spent = 0 AND minutes_spent > 0")
+        conn.commit()
+    conn.close()
+
+ensure_daily_streaks_schema()
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -281,13 +294,15 @@ def api_review():
     """, (item_type, item_id, ef, interval, reps, grade, now, next_due))
 
     today_str = date.today().isoformat()
+    sec_add = max(1, min(600, seconds_spent))
     cur.execute("""
-        INSERT INTO daily_streaks (study_date, items_reviewed, minutes_spent)
-        VALUES (?, 1, ?)
+        INSERT INTO daily_streaks (study_date, items_reviewed, minutes_spent, seconds_spent)
+        VALUES (?, 1, MAX(1, (? + 30) / 60), ?)
         ON CONFLICT(study_date) DO UPDATE SET
             items_reviewed = items_reviewed + 1,
-            minutes_spent = minutes_spent + ?
-    """, (today_str, max(1, seconds_spent // 60), max(1, seconds_spent // 60)))
+            seconds_spent = COALESCE(seconds_spent, 0) + ?,
+            minutes_spent = MAX(1, (COALESCE(seconds_spent, 0) + ? + 30) / 60)
+    """, (today_str, sec_add, sec_add, sec_add, sec_add))
 
     conn.commit()
     conn.close()
@@ -374,7 +389,7 @@ def api_stats():
     cur.execute("SELECT COUNT(*) FROM review_stats WHERE item_type = 'word' AND last_grade = 1")
     need_review_words = cur.fetchone()[0]
 
-    cur.execute("SELECT study_date, items_reviewed FROM daily_streaks ORDER BY study_date DESC LIMIT 30")
+    cur.execute("SELECT study_date, items_reviewed, minutes_spent, COALESCE(seconds_spent, minutes_spent * 60) as seconds_spent FROM daily_streaks ORDER BY study_date DESC LIMIT 365")
     streaks_rows = cur.fetchall()
 
     today = date.today()
@@ -396,9 +411,11 @@ def api_stats():
         checked_date -= timedelta(days=1)
 
     today_items = 0
+    today_minutes = 0
     for r in streaks_rows:
         if r["study_date"] == today.isoformat():
             today_items = r["items_reviewed"]
+            today_minutes = r["minutes_spent"]
             break
 
     conn.close()
@@ -412,7 +429,56 @@ def api_stats():
         "need_review_words": need_review_words,
         "current_streak": streak_count,
         "today_reviewed": today_items,
+        "today_minutes": today_minutes,
         "daily_goal": 20
+    })
+
+@app.route('/api/calendar')
+def api_calendar():
+    today = date.today()
+    try:
+        year = int(request.args.get('year', today.year))
+        month = int(request.args.get('month', today.month))
+    except ValueError:
+        year, month = today.year, today.month
+
+    month_prefix = f"{year:04d}-{month:02d}-%"
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT study_date, items_reviewed, minutes_spent,
+               COALESCE(seconds_spent, minutes_spent * 60) as seconds_spent
+        FROM daily_streaks
+        WHERE study_date LIKE ?
+        ORDER BY study_date ASC
+    """, (month_prefix,))
+    rows = cur.fetchall()
+    conn.close()
+
+    days = {}
+    total_minutes = 0
+    total_items = 0
+    for r in rows:
+        mins = r["minutes_spent"] or 0
+        items = r["items_reviewed"] or 0
+        secs = r["seconds_spent"] or 0
+        days[r["study_date"]] = {
+            "items_reviewed": items,
+            "minutes_spent": mins,
+            "seconds_spent": secs
+        }
+        total_minutes += mins
+        total_items += items
+
+    return jsonify({
+        "year": year,
+        "month": month,
+        "days": days,
+        "summary": {
+            "active_days": len(days),
+            "total_minutes": total_minutes,
+            "total_items": total_items
+        }
     })
 
 @app.route('/api/dictionary')
