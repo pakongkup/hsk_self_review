@@ -2,6 +2,8 @@
 (function() {
   'use strict';
 
+  const API_BASE = (window.APP_BASE || '').replace(/\/$/, '');
+
   // UI Translations
   const I18N = {
     th: {
@@ -661,7 +663,7 @@
   // Load Chapters
   async function loadChapters() {
     try {
-      const url = state.level === 'all' ? '/api/chapters' : `/api/chapters?level=${state.level}`;
+      const url = state.level === 'all' ? `${API_BASE}/api/chapters` : `${API_BASE}/api/chapters?level=${state.level}`;
       const res = await fetch(url);
       const data = await res.json();
       state.chapters = data;
@@ -813,7 +815,7 @@
     }
 
     try {
-      let url = `/api/session?level=${state.level}&chapters=${chaptersParam}&type=${sessionType}&count=${targetCount}`;
+      let url = `${API_BASE}/api/session?level=${state.level}&chapters=${chaptersParam}&type=${sessionType}&count=${targetCount}`;
       if (onlyWeak) url += '&only_weak=1';
 
       const res = await fetch(url);
@@ -1253,7 +1255,7 @@
 
     // Send review record to backend
     try {
-      fetch('/api/review', {
+      fetch(`${API_BASE}/api/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1370,7 +1372,7 @@
     const ch = els.grammarChapterSelect.value;
     const t = I18N[state.lang] || I18N.th;
 
-    let url = `/api/grammar?level=${state.level}&chapter=${ch}`;
+    let url = `${API_BASE}/api/grammar?level=${state.level}&chapter=${ch}`;
     if (query) url += `&q=${encodeURIComponent(query)}`;
 
     try {
@@ -1488,7 +1490,7 @@
     const ch = els.dictChapterSelect.value;
     const t = I18N[state.lang] || I18N.th;
 
-    let url = `/api/dictionary?level=${state.level}&chapter=${ch}`;
+    let url = `${API_BASE}/api/dictionary?level=${state.level}&chapter=${ch}`;
     if (query) url += `&q=${encodeURIComponent(query)}`;
 
     try {
@@ -1546,7 +1548,7 @@
   // TAB 5: Stats Loading
   async function loadStats() {
     try {
-      const res = await fetch('/api/stats');
+      const res = await fetch(`${API_BASE}/api/stats`);
       const data = await res.json();
 
       els.statsTotalWords.textContent = data.total_words;
@@ -1566,7 +1568,7 @@
     state.calYear = year;
     state.calMonth = month;
     try {
-      const res = await fetch(`/api/calendar?year=${year}&month=${month}`);
+      const res = await fetch(`${API_BASE}/api/calendar?year=${year}&month=${month}`);
       const data = await res.json();
       state.calData = data;
       renderCalendar();

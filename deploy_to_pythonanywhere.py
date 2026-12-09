@@ -46,21 +46,41 @@ def upload_file(host, username, token, local_path, remote_path):
 
 def configure_wsgi(host, username, token, domain):
     wsgi_remote_path = f"/var/www/{domain.replace('.', '_')}_wsgi.py"
-    wsgi_content = f"""# PythonAnywhere WSGI configuration for {domain}
-import sys
-import os
-
-project_home = '/home/{username}/HSK-review'
-if project_home not in sys.path:
-    sys.path.insert(0, project_home)
-
-from app import app as application
-"""
     url = f"https://{host}/api/v0/user/{username}/files/path{wsgi_remote_path}"
     headers = {"Authorization": f"Token {token}"}
+
+    # Preserve existing multi-app DispatcherMiddleware if already configured with /hskstudy
+    existing = requests.get(url, headers=headers)
+    if existing.status_code == 200 and "DispatcherMiddleware" in existing.text and "'/hskstudy'" in existing.text:
+        print(f"  ✓ Preserved existing multi-app WSGI configuration at {wsgi_remote_path}")
+        return True
+
+    wsgi_content = f"""# PythonAnywhere WSGI configuration for {domain}
+import sys
+from flask import Flask, redirect
+from werkzeug.middleware.dispatcher import DispatcherMiddleware
+
+# 1. HSK Review App mounted at /hskstudy
+hsk_home = '/home/{username}/HSK-review'
+if hsk_home not in sys.path:
+    sys.path.insert(0, hsk_home)
+from app import app as hsk_app
+
+# 2. Root app (redirects / to /hskstudy/ until another root app is mounted)
+root_app = Flask('root_router')
+
+@root_app.route('/')
+def root_index():
+    return redirect('/hskstudy/')
+
+# Mount additional apps here, e.g. '/newapp': other_app
+application = DispatcherMiddleware(root_app, {{
+    '/hskstudy': hsk_app,
+}})
+"""
     res = requests.post(url, headers=headers, files={"content": wsgi_content.encode('utf-8')})
     if res.status_code in (200, 201):
-        print(f"  ✓ Configured WSGI file at {wsgi_remote_path}")
+        print(f"  ✓ Configured multi-app WSGI file (/hskstudy) at {wsgi_remote_path}")
         return True
     else:
         print(f"  ✗ Warning: Could not auto-write WSGI file: {res.status_code} {res.text}")
@@ -144,10 +164,10 @@ def main():
     print("\n" + "=" * 60)
     print("🎉 DEPLOYMENT FINISHED!")
     print(f"Your HSK 3 Review App is accessible at:")
-    print(f"👉 https://{domain}")
+    print(f"👉 https://{domain}/hskstudy")
     print("=" * 60)
     print("\nNext step on iPhone/iPad:")
-    print(f"  1. Open Safari and go to: https://{domain}")
+    print(f"  1. Open Safari and go to: https://{domain}/hskstudy")
     print("  2. Tap Share -> 'Add to Home Screen'")
     print("  3. Enjoy your 10-15 minute daily HSK 3 review!\n")
 

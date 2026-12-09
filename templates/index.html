@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="HSK Review">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🇨🇳</text></svg>">
 </head>
 <body>
@@ -574,6 +574,7 @@
     </nav>
   </div>
 
-  <script src="/static/js/app.js"></script>
+  <script>window.APP_BASE = "{{ request.script_root }}";</script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>
